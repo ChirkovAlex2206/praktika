@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Чат-бот | Калькулятор с аватарками</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Тёмный фон всей страницы */
+        body {
+            background: #0b0e12;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Контейнер чата – белая область сообщений, тёмная обводка */
+        .chat-container {
+            width: 100%;
+            max-width: 700px;
+            background: #1e1f22;
+            border-radius: 32px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4);
+            display: flex;
+            flex-direction: column;
+            height: 85vh;
+            min-height: 500px;
+            overflow: hidden;
+        }
+
+        /* Шапка – тёмная с оранжевым текстом */
+        .chat-header {
+            padding: 18px 24px;
+            background: #111214;
+            border-bottom: 1px solid #2c2f34;
+            text-align: center;
+            font-weight: 600;
+            font-size: 1.2rem;
+            color: #f9b800;
+            letter-spacing: -0.2px;
+        }
+
+        /* Область сообщений – белая */
+        .messages-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: #ffffff;
+            scroll-behavior: smooth;
+        }
+
+        /* Сообщение – гибкий контейнер для аватарки и баббла */
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: 100%;
+            animation: fadeSlideUp 0.2s ease;
+        }
+
+        /* Сообщение пользователя: аватарка справа, текст слева */
+        .message.user {
+            flex-direction: row-reverse;
+            justify-content: flex-start;
+        }
+
+        /* Аватарки */
+        .avatar {
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #ddd;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        /* небольшая адаптация для мобильных */
+        @media (max-width: 550px) {
+            .avatar {
+                width: 34px;
+                height: 34px;
+            }
+        }
+
+        /* Баббл */
+        .bubble {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 24px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* Стили для бота и пользователя */
+        .bot .bubble {
+            background: #eef2f6;
+            color: #1e2a3e;
+            border-bottom-left-radius: 6px;
+        }
+
+        .user .bubble {
+            background: #ffe0a3;
+            color: #1e2a3e;
+            border-bottom-right-radius: 6px;
+        }
+
+        /* Анимация печати (три точки) – только для бота */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 10px 16px;
+            background: #eef2f6;
+            border-radius: 24px;
+            width: fit-content;
+            border-bottom-left-radius: 6px;
+        }
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background-color: #5f6b7a;
+            border-radius: 50%;
+            display: inline-block;
+            animation: blink 1.4s infinite both;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0%, 60%, 100% { opacity: 0.3; transform: scale(0.8);}
+            30% { opacity: 1; transform: scale(1.2);}
+        }
+
+        /* Нижняя панель ввода */
+        .input-area {
+            background: #111214;
+            border-top: 1px solid #2c2f34;
+            padding: 16px 20px 20px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #3a3e45;
+            border-radius: 28px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            resize: none;
+            overflow-y: auto;
+            height: 48px;
+            max-height: 48px;
+            line-height: 1.4;
+            background: #ffffff;
+            color: #111;
+            transition: border 0.2s;
+        }
+        .message-input:focus {
+            outline: none;
+            border-color: #f9b800;
+            box-shadow: 0 0 0 2px rgba(249, 184, 0, 0.3);
+        }
+
+        .send-btn {
+            background: #4a4e57;
+            border: none;
+            border-radius: 40px;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: default;
+            transition: background 0.2s, transform 0.05s;
+            flex-shrink: 0;
+        }
+        .send-btn.active {
+            background: #f9b800;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(249, 184, 0, 0.4);
+        }
+        .send-btn.active:hover {
+            background: #e5a800;
+            transform: scale(0.97);
+        }
+        .send-icon {
+            width: 22px;
+            height: 22px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M2.01 21L23 12 2.01 3 2 10l15 2-15 2z'/%3E%3C/svg%3E");
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: brightness(0) invert(1);
+        }
+        .send-btn.active .send-icon {
+            filter: none;
+        }
+
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Скролл для белой области */
+        .messages-area::-webkit-scrollbar {
+            width: 5px;
+        }
+        .messages-area::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .messages-area::-webkit-scrollbar-thumb {
+            background: #c1c9d2;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="chat-container">
+    <div class="chat-header">
+        🤖 Чат-бот | Калькулятор
+    </div>
+    <div class="messages-area" id="messagesArea"></div>
+    <div class="input-area">
+        <textarea class="message-input" id="messageInput" placeholder="Введите команду или число..." rows="1"></textarea>
+        <button class="send-btn" id="sendBtn">
+            <div class="send-icon"></div>
+        </button>
+    </div>
+</div>
+
+<script>
+    // --- Состояния бота ---
+    let currentState = "START";  // START, AWAIT_NAME, AWAIT_NUMBERS, AWAIT_OPERATION
+    let userName = null;
+    let pendingNumbers = null;
+    let pendingOperation = null;
+
+    // Функция прокрутки вниз
+    function scrollToBottom() {
+        const container = document.getElementById('messagesArea');
+        if (container) container.scrollTop = container.scrollHeight;
+    }
+
+    // Добавление сообщения с аватарками
+    function addMessage(sender, text, isHtml = false) {
+        const messagesDiv = document.getElementById('messagesArea');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}`;
+
+        // Аватарка
+        const avatarImg = document.createElement('img');
+        avatarImg.className = 'avatar';
+        if (sender === 'bot') {
+            avatarImg.src = './chat-bot/bot_avatar.png';   // путь к картинке бота
+            avatarImg.alt = 'bot avatar';
+        } else {
+            avatarImg.src = './chat-bot/user_avatar.png';  // путь к картинке пользователя
+            avatarImg.alt = 'user avatar';
+        }
+        // Защита от отсутствия картинок: если не загрузится, иконка не отображается (но можно оставить)
+        avatarImg.onerror = function() { this.style.display = 'none'; };
+
+        // Баббл
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        if (isHtml) bubble.innerHTML = text;
+        else bubble.innerText = text;
+
+        messageDiv.appendChild(avatarImg);
+        messageDiv.appendChild(bubble);
+        messagesDiv.appendChild(messageDiv);
+        scrollToBottom();
+    }
+
+    // Управление анимацией печати
+    function removeTypingIndicator() {
+        const messagesDiv = document.getElementById('messagesArea');
+        const lastChild = messagesDiv.lastChild;
+        if (lastChild && lastChild.classList && lastChild.classList.contains('typing-wrapper')) {
+            messagesDiv.removeChild(lastChild);
+        }
+    }
+    function showTypingIndicator() {
+        removeTypingIndicator();
+        const messagesDiv = document.getElementById('messagesArea');
+        const wrapper = document.createElement('div');
+        wrapper.className = 'message bot typing-wrapper';
+        // для индикатора печати показываем только баббл с точками, без аватарки (либо можно и аватарку – но обычно только индикатор)
+        const indicator = document.createElement('div');
+        indicator.className = 'typing-indicator';
+        for (let i = 0; i < 3; i++) {
+            const dot = document.createElement('span');
+            indicator.appendChild(dot);
+        }
+        wrapper.appendChild(indicator);
+        messagesDiv.appendChild(wrapper);
+        scrollToBottom();
+    }
+    function sendBotResponseWithDelay(text) {
+        showTypingIndicator();
+        setTimeout(() => {
+            removeTypingIndicator();
+            addMessage('bot', text);
+        }, 600);
+    }
+
+    // Логика обработки команд
+    function processUserInput(rawInput) {
+        let input = rawInput.trim();
+        if (input === "") return;
+
+        // Показываем сообщение пользователя (с его аватаркой)
+        addMessage('user', input);
+
+        // Команда /start – полный сброс
+        if (input === '/start') {
+            currentState = "AWAIT_NAME";
+            userName = null;
+            pendingNumbers = null;
+            pendingOperation = null;
+            sendBotResponseWithDelay("Привет, меня зовут Чат-бот, а как зовут тебя?\n(Введи /name: твоё имя)");
+            return;
+        }
+
+        // /stop – выход
+        if (input === '/stop') {
+            currentState = "START";
+            userName = null;
+            pendingNumbers = null;
+            pendingOperation = null;
+            sendBotResponseWithDelay("Всего доброго, если хочешь поговорить пиши /start");
+            return;
+        }
+
+        if (currentState === "START") {
+            sendBotResponseWithDelay("Введите команду /start, для начала общения");
+            return;
+        }
+
+        // Ожидание имени
+        if (currentState === "AWAIT_NAME") {
+            if (input.startsWith('/name:')) {
+                let namePart = input.substring(6).trim();
+                if (namePart.length === 0) {
+                    sendBotResponseWithDelay("Укажите имя после /name: например, /name: Анна");
+                    return;
+                }
+                userName = namePart;
+                currentState = "AWAIT_NUMBERS";
+                sendBotResponseWithDelay(`Привет ${userName}, приятно познакомится. Я умею считать, введи числа которые надо посчитать через запятую.\nПример: /number: 7, 9`);
+            } else {
+                sendBotResponseWithDelay("Используйте команду /name: ваше имя");
+            }
+            return;
+        }
+
+        // Ожидание чисел
+        if (currentState === "AWAIT_NUMBERS") {
+            if (input.startsWith('/number:')) {
+                let numbersStr = input.substring(8).trim();
+                let parts = numbersStr.split(',').map(s => s.trim());
+                let numbers = [];
+                let valid = true;
+                for (let p of parts) {
+                    if (p === "") continue;
+                    let num = Number(p);
+                    if (isNaN(num)) { valid = false; break; }
+                    numbers.push(num);
+                }
+                if (!valid || numbers.length === 0) {
+                    sendBotResponseWithDelay("Неверный формат. Пример: /number: 10, 5, 3");
+                    return;
+                }
+                pendingNumbers = numbers;
+                currentState = "AWAIT_OPERATION";
+                sendBotResponseWithDelay(`Числа: ${numbers.join(', ')}. Теперь выбери действие: + , - , * , /\nВведи один из символов: +  -  *  /`);
+            } else {
+                sendBotResponseWithDelay("Используйте команду /number: число1, число2, ...");
+            }
+            return;
+        }
+
+        // Ожидание операции
+        if (currentState === "AWAIT_OPERATION") {
+            const ops = ['+', '-', '*', '/'];
+            if (ops.includes(input) && input.length === 1) {
+                pendingOperation = input;
+                let nums = pendingNumbers;
+                if (!nums || nums.length === 0) {
+                    sendBotResponseWithDelay("Ошибка: нет чисел. Введите /number заново.");
+                    currentState = "AWAIT_NUMBERS";
+                    pendingNumbers = null;
+                    return;
+                }
+                let result = 0;
+                let error = false;
+                switch (input) {
+                    case '+': result = nums.reduce((a,b)=>a+b,0); break;
+                    case '-': result = nums.reduce((a,b)=>a-b); break;
+                    case '*': result = nums.reduce((a,b)=>a*b,1); break;
+                    case '/':
+                        if (nums.slice(1).some(v => v === 0)) {
+                            error = true;
+                            sendBotResponseWithDelay("Ошибка: деление на ноль невозможно. Попробуйте другие числа через /number.");
+                        } else {
+                            result = nums.reduce((a,b)=>a/b);
+                        }
+                        break;
+                }
+                if (!error) {
+                    sendBotResponseWithDelay(`Результат: ${nums.join(` ${input} `)} = ${result}`);
+                }
+                currentState = "AWAIT_NUMBERS";
+                pendingNumbers = null;
+                pendingOperation = null;
+                sendBotResponseWithDelay("Хотите посчитать ещё? Введите /number: числа через запятую. Или /stop для выхода.");
+            } else {
+                sendBotResponseWithDelay("Некорректная операция. Допустимые действия: + , - , * , /");
+            }
+            return;
+        }
+
+        // Если команда не распознана
+        if (input.startsWith('/')) {
+            sendBotResponseWithDelay("Я не понимаю, введите другую команду!");
+        } else {
+            if (currentState === "AWAIT_NAME") sendBotResponseWithDelay("Используйте /name: ваше имя");
+            else if (currentState === "AWAIT_NUMBERS") sendBotResponseWithDelay("Введите /number: 5, 10");
+            else if (currentState === "AWAIT_OPERATION") sendBotResponseWithDelay("Введите действие: + , - , * , /");
+            else sendBotResponseWithDelay("Неизвестная команда. Введите /start для начала.");
+        }
+    }
+
+    // --- Обработка DOM ---
+    const inputField = document.getElementById('messageInput');
+    const sendButton = document.getElementById('sendBtn');
+
+    function updateButtonState() {
+        const hasText = inputField.value.trim().length > 0;
+        if (hasText) sendButton.classList.add('active');
+        else sendButton.classList.remove('active');
+    }
+
+    function sendMessage() {
+        const msg = inputField.value.trim();
+        if (msg === "") return;
+        inputField.value = "";
+        updateButtonState();
+        inputField.style.height = '48px';
+        processUserInput(msg);
+    }
+
+    inputField.addEventListener('input', function() {
+        this.style.height = '48px';
+        if (this.scrollHeight > 48) this.style.overflowY = 'auto';
+        else this.style.overflowY = 'hidden';
+        updateButtonState();
+    });
+    sendButton.addEventListener('click', () => {
+        if (sendButton.classList.contains('active')) {
+            sendMessage();
+            inputField.focus();
+        }
+    });
+    inputField.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && sendButton.classList.contains('active')) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    // Стартовая инициализация
+    window.addEventListener('DOMContentLoaded', () => {
+        currentState = "START";
+        addMessage('bot', "Добро пожаловать! Введите команду /start для начала общения.");
+        updateButtonState();
+        inputField.focus();
+        inputField.style.height = '48px';
+        inputField.style.overflowY = 'hidden';
+    });
+</script>
+</body>
+</html>
